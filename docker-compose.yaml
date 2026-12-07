@@ -1,0 +1,33 @@
+services:
+  frontend:
+    build: ./frontend
+    image: guruselvandocker/image-frontend:v1
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  backend:
+    build: ./backend
+    image: guruselvandocker/image-backend:v1
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/imagepublisher
+    volumes:
+      - image-data:/app/uploads
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  mongodb:
+    image: mongo:7.0
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  image-data:
+  mongo-data:
