@@ -5,7 +5,7 @@ pipeline {
     environment {
         DOCKER_USER   = 'guruselvandocker'
         TAG           = "${env.BUILD_NUMBER}"
-        DEPLOY_SERVER = '13.232.55.101'
+        DEPLOY_SERVER = '15.207.117.241'
     }
 
     stages {
