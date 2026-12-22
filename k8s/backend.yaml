@@ -52,6 +52,8 @@ spec:
       labels:
         app: backend
     spec:
+      nodeSelector:
+         kubernetes.io/hostname: k8s-worker-2-backend
       containers:
         - name: backend
           image: guruselvandocker/image-backend:v1
