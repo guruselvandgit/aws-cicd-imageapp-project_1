@@ -12,6 +12,8 @@ spec:
       labels:
         app: frontend
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-worker-1-frontend
       containers:
         - name: frontend
           image: guruselvandocker/image-frontend:v1
