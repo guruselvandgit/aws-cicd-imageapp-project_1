@@ -5,7 +5,7 @@ pipeline {
     environment {
         DOCKER_USER   = 'guruselvandocker'
         TAG           = "${env.BUILD_NUMBER}"
-        DEPLOY_SERVER = 'deploy-server-ip'
+        DEPLOY_SERVER = '10.0.11.114'
     }
 
     stages {
@@ -14,7 +14,7 @@ pipeline {
             steps {
                 git branch: 'main',
                     credentialsId: 'github-creds',
-                    url: 'https://github.com/guruselvandgit/image-publisher-app.git'
+                    url: 'https://github.com/guruselvandgit/aws-cicd-imageapp-project_1.git'
             }
         }
 
