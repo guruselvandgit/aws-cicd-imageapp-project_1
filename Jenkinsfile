@@ -5,20 +5,20 @@ pipeline {
     environment {
         DOCKER_USER   = 'guruselvandocker'
         TAG           = "${env.BUILD_NUMBER}"
-        DEPLOY_SERVER = '15.207.117.241'
+        DEPLOY_SERVER = 'deploy-server-ip'
     }
 
     stages {
 
-        stage('Clone') {
+        stage('Clone GitHub') {
             steps {
                 git branch: 'main',
-                    credentialsId: 'gitpasskey',
+                    credentialsId: 'github-creds',
                     url: 'https://github.com/guruselvandgit/image-publisher-app.git'
             }
         }
 
-        stage('Build images') {
+        stage('Build Docker Images') {
             steps {
                 sh '''
                     docker build -t $DOCKER_USER/image-backend:$TAG backend/
@@ -27,11 +27,11 @@ pipeline {
             }
         }
 
-        stage('Push images') {
+        stage('Push Images to Docker Hub') {
             steps {
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'dockerkeypass',
+                        credentialsId: 'dockerhub-creds',
                         usernameVariable: 'U',
                         passwordVariable: 'P'
                     )
@@ -39,45 +39,52 @@ pipeline {
                     sh '''
                         set +x
                         echo "$P" | docker login -u "$U" --password-stdin
+
                         docker push $DOCKER_USER/image-backend:$TAG
                         docker push $DOCKER_USER/image-frontend:$TAG
+
                         docker logout
                     '''
                 }
             }
         }
 
-        stage('Update YAML and Copy') {
+        stage('Update Kubernetes YAML') {
             steps {
                 sh '''
                     sed -i "s|image: *$DOCKER_USER/image-backend:.*|image: $DOCKER_USER/image-backend:$TAG|" k8s/backend.yaml
 
                     sed -i "s|image: *$DOCKER_USER/image-frontend:.*|image: $DOCKER_USER/image-frontend:$TAG|" k8s/frontend.yaml
                 '''
+            }
+        }
 
+        stage('Copy YAML to Private Control Plane') {
+            steps {
                 sshagent(['ec2-deploy']) {
                     sh '''
                         scp -o StrictHostKeyChecking=no \
                             k8s/pv-pvc.yaml \
                             k8s/backend.yaml \
                             k8s/frontend.yaml \
-                            ec2-user@$DEPLOY_SERVER:~/
+                            ec2-user@$DEPLOY_SERVER:/home/ec2-user/
                     '''
                 }
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
                 sshagent(['ec2-deploy']) {
                     sh '''
                         ssh -o StrictHostKeyChecking=no ec2-user@$DEPLOY_SERVER "
-                            cd /home/ec2-user &&
-                            kubectl apply -f pv-pvc.yaml &&
-                            kubectl apply -f backend.yaml &&
-                            kubectl apply -f frontend.yaml &&
-                            kubectl rollout status deployment/backend --timeout=120s &&
-                            kubectl rollout status deployment/frontend --timeout=120s
+                            kubectl apply -f /home/ec2-user/pv-pvc.yaml &&
+                            kubectl apply -f /home/ec2-user/backend.yaml &&
+                            kubectl apply -f /home/ec2-user/frontend.yaml &&
+                            kubectl rollout status deployment/mongodb --timeout=180s &&
+                            kubectl rollout status deployment/backend --timeout=180s &&
+                            kubectl rollout status deployment/frontend --timeout=180s &&
+                            kubectl get pods -o wide
                         "
                     '''
                 }
@@ -88,6 +95,14 @@ pipeline {
     post {
         always {
             sh 'docker logout || true'
+        }
+
+        success {
+            echo 'Image Publisher deployment completed successfully!'
+        }
+
+        failure {
+            echo 'CI/CD pipeline failed. Check the Jenkins console output.'
         }
     }
 }
