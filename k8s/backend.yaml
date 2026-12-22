@@ -31,10 +31,12 @@ kind: Service
 metadata:
   name: mongodb
 spec:
+  type: ClusterIP
   selector:
     app: mongodb
   ports:
     - port: 27017
+      targetPort: 27017
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -73,7 +75,9 @@ kind: Service
 metadata:
   name: backend
 spec:
+  type: ClusterIP
   selector:
     app: backend
   ports:
     - port: 5000
+      targetPort: 5000
